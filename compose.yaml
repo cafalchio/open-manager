@@ -1,0 +1,18 @@
+services:
+  git-analysis:
+    build: .
+    image: git-analysis
+    ports:
+      - "3000:3000"
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-IBM/mcp-context-forge}
+      CONTRIBUTORS: ${CONTRIBUTORS:-}
+      PARTNERS: ${PARTNERS:-}
+      SCRAPE_CRON: ${SCRAPE_CRON:-0 3 * * *}
+    volumes:
+      - git-analysis-data:/data
+    restart: unless-stopped
+
+volumes:
+  git-analysis-data:

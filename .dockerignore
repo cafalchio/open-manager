@@ -1,0 +1,11 @@
+target
+repos
+.git
+.ui-shots
+*.db
+*.db-*
+node_modules
+dashboard/node_modules
+.env
+.env.*
+!.env.example

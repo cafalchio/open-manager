@@ -1,0 +1,63 @@
+//! Generated from GitHub REST OpenAPI 1.1.4 with OpenAPI Generator 7.28.0.
+
+pub mod author_association;
+pub use author_association::AuthorAssociation;
+pub mod enterprise;
+pub use enterprise::Enterprise;
+pub mod issue;
+pub use issue::Issue;
+pub mod issue_dependencies_summary;
+pub use issue_dependencies_summary::IssueDependenciesSummary;
+pub mod issue_field_value;
+pub use issue_field_value::IssueFieldValue;
+pub mod issue_field_value_multi_select_options_inner;
+pub use issue_field_value_multi_select_options_inner::IssueFieldValueMultiSelectOptionsInner;
+pub mod issue_field_value_single_select_option;
+pub use issue_field_value_single_select_option::IssueFieldValueSingleSelectOption;
+pub mod issue_field_value_value;
+pub use issue_field_value_value::IssueFieldValueValue;
+pub mod issue_labels_inner;
+pub use issue_labels_inner::IssueLabelsInner;
+pub mod issue_labels_inner_one_of;
+pub use issue_labels_inner_one_of::IssueLabelsInnerOneOf;
+pub mod issue_pull_request;
+pub use issue_pull_request::IssuePullRequest;
+pub mod issue_status;
+pub use issue_status::IssueStatus;
+pub mod issue_type;
+pub use issue_type::IssueType;
+pub mod nullable_integration;
+pub use nullable_integration::NullableIntegration;
+pub mod nullable_integration_owner;
+pub use nullable_integration_owner::NullableIntegrationOwner;
+pub mod nullable_integration_permissions;
+pub use nullable_integration_permissions::NullableIntegrationPermissions;
+pub mod nullable_issue_comment;
+pub use nullable_issue_comment::NullableIssueComment;
+pub mod nullable_issue_comment_minimized;
+pub use nullable_issue_comment_minimized::NullableIssueCommentMinimized;
+pub mod nullable_license_simple;
+pub use nullable_license_simple::NullableLicenseSimple;
+pub mod nullable_milestone;
+pub use nullable_milestone::NullableMilestone;
+pub mod nullable_pinned_issue_comment;
+pub use nullable_pinned_issue_comment::NullablePinnedIssueComment;
+pub mod nullable_simple_user;
+pub use nullable_simple_user::NullableSimpleUser;
+pub mod reaction_rollup;
+pub use reaction_rollup::ReactionRollup;
+pub mod repository;
+pub use repository::Repository;
+pub mod repository_code_search_index_status;
+pub use repository_code_search_index_status::RepositoryCodeSearchIndexStatus;
+pub mod repository_permissions;
+pub use repository_permissions::RepositoryPermissions;
+pub mod simple_user;
+pub use simple_user::SimpleUser;
+pub mod sub_issues_summary;
+pub use sub_issues_summary::SubIssuesSummary;
+mod work_items;
+pub use work_items::{
+    Discussion, DiscussionAnswer, DiscussionCategory, DiscussionComment, PullRequest,
+    PullRequestFeedback, UserLogin,
+};

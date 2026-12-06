@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repository Health Report · Git Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            page: "#e9edf3",
+            surface: "#ffffff",
+            shell: "#161b26",
+            shelltext: "#98a2b3",
+            shellbright: "#eef2f8",
+            shelline: "rgba(255, 255, 255, 0.08)",
+            ink: "#191919",
+            ink2: "#666666",
+            hairline: "rgba(11, 11, 11, 0.10)",
+            grid: "#e7e7e7",
+            axis: "#c2c2c2",
+            accent: { DEFAULT: "#257de0", dark: "#1757ac", soft: "#cce3fd", wash: "#eaf3fd" },
+            good: "#006c10",
+            warnink: "#b45309",
+            critical: "#dc3c3d",
+            series: { blue: "#257de0", orange: "#f47230", aqua: "#00b894", yellow: "#f2a600", magenta: "#ee7fac", green: "#008a17", violet: "#6a4ce2", red: "#ec4647" }
+          },
+          fontFamily: { sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"] }
+        }
+      }
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer base {
+      *, ::before, ::after { border-color: theme(colors.hairline); }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      body { @apply bg-page text-ink font-sans antialiased; }
+      :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+      select, input[type="date"], input[type="search"] {
+        @apply rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-[13px] text-ink shadow-sm;
+      }
+      select:focus, input[type="date"]:focus, input[type="search"]:focus {
+        @apply outline-none border-accent ring-2 ring-accent/25;
+      }
+      table { @apply w-full border-collapse text-left text-[13px]; }
+      th { @apply text-xs font-medium text-ink2; }
+      th, td { @apply px-2 py-1.5 border-b border-hairline align-top; }
+      th:first-child, td:first-child { @apply pl-0; }
+      th:last-child, td:last-child { @apply pr-0; }
+      tbody tr:last-child td { @apply border-b-0; }
+      td { font-variant-numeric: tabular-nums; }
+      caption { @apply text-left text-xs text-ink2 pb-1.5; }
+      summary { @apply cursor-pointer w-fit text-xs font-medium text-accent-dark; }
+      progress { @apply block w-full h-2 mt-1.5 appearance-none rounded-full overflow-hidden bg-accent-soft; }
+      progress::-webkit-progress-bar { @apply bg-accent-soft rounded-full; }
+      progress::-webkit-progress-value { @apply bg-series-aqua rounded-full; }
+      progress::-moz-progress-bar { @apply bg-series-aqua rounded-full; }
+    }
+    @layer components {
+      .card { @apply bg-surface border border-hairline rounded-xl min-w-0 shadow-sm; }
+      .section { @apply p-4 sm:p-5; }
+      .section-header { @apply flex justify-between items-start flex-wrap gap-x-3 gap-y-2 mb-3; }
+      .section-header h2 { @apply text-base font-semibold tracking-tight; }
+      .muted, .status, footer { @apply text-xs text-ink2 leading-relaxed; }
+      .statement { @apply text-[13px] text-ink2 leading-relaxed; }
+      .note, .chart-note { @apply mt-1.5; }
+      .empty { @apply py-3 text-[13px] text-ink2; }
+      .pill { @apply rounded-full bg-page border border-hairline px-2 py-0.5 text-[11px] font-medium text-ink2 whitespace-nowrap; }
+      .field { @apply inline-flex items-center gap-1.5 text-xs font-medium text-ink2 flex-wrap; }
+      .btn { @apply inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink2 shadow-sm transition-colors hover:text-ink hover:border-axis; }
+      .btn-primary { @apply inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-dark disabled:opacity-50 disabled:pointer-events-none; }
+      .text-button { @apply text-accent-dark text-left underline decoration-accent-soft decoration-2 underline-offset-2 transition-colors hover:decoration-current disabled:opacity-50; }
+      .issue-link { @apply text-[13px] font-medium text-accent-dark no-underline hover:underline; overflow-wrap: anywhere; }
+      .priority { @apply inline-flex items-center gap-1 rounded-full border border-hairline bg-page px-2 py-0.5 text-[11px] font-semibold text-ink2 whitespace-nowrap; }
+      .priority.critical { @apply bg-red-50 text-red-700 border-red-200; }
+      .priority.high { @apply bg-amber-50 text-amber-800 border-amber-200; }
+      .priority.medium { @apply bg-sky-50 text-sky-800 border-sky-200; }
+      .nav-link { @apply flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-shelltext transition-colors hover:bg-white/5 hover:text-shellbright; }
+      .nav-link.active { @apply bg-accent/20 text-accent-soft; }
+      .nav-link svg { @apply w-[18px] h-[18px] shrink-0; }
+      .repo-link { @apply flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-shelltext transition-colors hover:bg-white/5 hover:text-shellbright; }
+      .repo-link.active { @apply bg-accent/20 font-semibold text-white; }
+      .repo-link svg { @apply w-4 h-4 shrink-0; }
+      .repo-link.active svg { @apply text-accent-soft; }
+      .repo-select { @apply appearance-none rounded-lg border border-accent/40 bg-accent-wash py-2 pl-8 pr-8 text-[13px] font-semibold text-accent-dark shadow-sm; }
+      .health-card { @apply flex h-full flex-col p-4 sm:p-5; }
+      .health-card > header { @apply flex items-center gap-2; }
+      .health-card > header svg { @apply w-5 h-5 text-ink; }
+      .health-card h2 { @apply text-base font-semibold tracking-tight; }
+      .health-card > footer { @apply mt-auto pt-3; }
+      .health-badge { @apply mt-2.5 self-start; }
+      .health-hero { @apply mt-4 flex flex-col gap-1; }
+      .health-hero > span { @apply text-sm text-ink2; }
+      .health-hero > strong, .health-hero > button { @apply text-4xl font-semibold tracking-tight text-ink text-left leading-none; font-variant-numeric: tabular-nums; }
+      .health-divider { @apply my-4 border-t border-hairline; }
+      .health-list { @apply space-y-3; }
+      .health-metric { @apply flex flex-col gap-0.5 min-w-0; }
+      .health-metric > span { @apply text-[13px] text-ink2; }
+      .health-value { @apply text-lg font-semibold tracking-tight text-ink text-left leading-none; font-variant-numeric: tabular-nums; }
+      button.health-value { @apply underline decoration-accent-soft decoration-2 underline-offset-2 hover:decoration-current; }
+      .health-value.critical { @apply text-red-700; }
+      .priority.review { @apply bg-orange-50 text-orange-800 border-orange-200; }
+      .flow-note { @apply mt-4 flex items-start gap-2 rounded-lg px-3 py-2 text-[13px] font-medium; }
+      .flow-note.grow { @apply bg-amber-50 text-amber-900; }
+      .flow-note.shrink { @apply bg-green-50 text-green-900; }
+      .flow-note.flat { @apply bg-page text-ink2; }
+      .flow-note svg { @apply w-4 h-4 shrink-0 mt-0.5; }
+      .priority.good { @apply bg-green-50 text-green-800 border-green-200; }
+      .attention-list, .ownership-bars, .milestone-list, .category-legend { @apply list-none m-0 p-0; }
+      .attention-row { @apply grid grid-cols-1 gap-x-4 gap-y-1 py-2.5 border-t border-hairline text-[13px] items-center md:[grid-template-columns:minmax(180px,1fr)_minmax(220px,2.6fr)_minmax(100px,0.8fr)]; }
+      .attention-title { @apply flex flex-wrap items-center gap-x-2 gap-y-1; }
+      .attention-title strong { @apply font-semibold; }
+      .attention-details p { @apply text-ink2 leading-snug; }
+      .attention-controls { @apply flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-ink2 md:text-right; }
+      .legend { @apply flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink2; }
+      .legend-item { @apply inline-flex items-center gap-1.5; }
+      .swatch { @apply w-2.5 h-2.5 rounded-[3px] shrink-0; background: var(--series, #257de0); }
+      .line-key { @apply w-4 shrink-0 border-t-2; border-color: var(--series, #257de0); }
+      .line-key.dashed { border-top-style: dashed; }
+      .chart { @apply pt-2; }
+      .chart canvas { @apply block w-full h-[220px]; }
+      .chart-plot { @apply relative; }
+      .chart-clickable { @apply cursor-pointer; }
+      .chart-tooltip { @apply absolute top-2 z-10 grid gap-0.5 w-max max-w-full px-2.5 py-1.5 rounded-lg border border-hairline bg-surface shadow-lg text-xs pointer-events-none; }
+      .chart-guide { @apply absolute w-px bg-axis pointer-events-none; }
+      .sk { @apply block rounded bg-grid; animation: sk-pulse 1.4s ease-in-out infinite; }
+      .donut-panel { @apply flex items-center gap-5 min-h-[185px]; }
+      .donut { @apply grid place-items-center rounded-full shrink-0; width: min(150px, 38%); aspect-ratio: 1; background: conic-gradient(var(--segments)); }
+      .donut span { @apply grid place-items-center bg-surface rounded-full text-xl font-semibold; width: 71%; aspect-ratio: 1; font-variant-numeric: tabular-nums; }
+      .category-legend { @apply flex-1 min-w-0 text-[13px] text-ink; }
+      .category-legend li { @apply flex items-center gap-2 py-1; }
+      .category-legend strong { @apply ml-auto whitespace-nowrap font-medium text-ink2; font-variant-numeric: tabular-nums; }
+      .ownership-bars li, .milestone-list li { @apply py-2 border-b border-hairline; }
+      .ownership-bars li:last-child, .milestone-list li:last-child { @apply border-b-0; }
+      .bar-label, .milestone-title, .inline-actions { @apply flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]; }
+      .bar-label { @apply justify-between text-ink2; }
+      .bar-track { @apply h-2 mt-1.5 rounded-full bg-accent-soft overflow-hidden; }
+      .bar-total { @apply block h-full rounded-full bg-series-blue; }
+      .bar-critical { @apply block h-full bg-critical; }
+      .inline-actions { @apply mt-1.5; }
+      .table-wrap { @apply overflow-x-auto; }
+      .detail-summary { @apply flex items-center gap-2 px-4 py-3.5 sm:px-5 text-base font-semibold cursor-pointer list-none; }
+      .detail-summary::-webkit-details-marker { display: none; }
+      .detail-summary svg { @apply w-4 h-4 text-ink2 transition-transform; }
+      details[open] > .detail-summary svg { @apply rotate-90; }
+      .detail-body { @apply border-t border-hairline p-4 sm:p-5 space-y-4; }
+      dialog { @apply w-[min(960px,calc(100vw-2rem))] max-h-[85vh] rounded-xl border border-hairline bg-surface text-ink p-0 shadow-2xl; }
+      dialog[open] { @apply flex flex-col; }
+      dialog::backdrop { background: rgba(11, 11, 11, 0.45); }
+      dialog > header { @apply sticky top-0 z-10 bg-surface border-b border-hairline px-4 py-3 mb-0; }
+      #drill-body { @apply p-4 overflow-y-auto; }
+      #drill-body > div > .muted { @apply my-1.5; }
+      #unassigned table td:first-child { min-width: 190px; }
+      #unassigned table td:last-child { @apply whitespace-nowrap; }
+    }
+    @keyframes sk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+    @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  </style>
+  <script src="/dashboard.js" defer></script>
+</head>
+<body class="min-h-screen">
+  <div id="nav-backdrop" class="fixed inset-0 z-30 bg-ink/40 hidden lg:hidden" aria-hidden="true"></div>
+
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-shelline bg-shell transition-transform duration-200 -translate-x-full lg:translate-x-0" aria-label="Dashboard sections">
+    <div class="flex items-center gap-2.5 px-4 h-14 border-b border-shelline">
+      <span class="grid place-items-center w-7 h-7 rounded-lg bg-accent text-white">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-4 3.5-7 5"/></svg>
+      </span>
+      <span class="text-sm font-semibold tracking-tight text-shellbright">Git Analysis</span>
+    </div>
+    <div id="repo-block" class="border-b border-shelline p-3" hidden>
+      <p class="px-2.5 pb-1.5 text-[11px] font-semibold text-shelltext">Repositories</p>
+      <div id="repo-list" class="max-h-48 space-y-0.5 overflow-y-auto"></div>
+    </div>
+    <nav class="flex-1 overflow-y-auto p-3 space-y-0.5">
+      <a class="nav-link active" href="#overview" data-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+        Overview</a>
+      <a class="nav-link" href="#delivery-section" data-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>
+        Issues</a>
+      <a class="nav-link" href="#pr-flow-section" data-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/></svg>
+        Pull requests</a>
+      <a class="nav-link" href="#discussion-age-section" data-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>
+        Discussions</a>
+      <a class="nav-link" href="#attention-section" data-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+        Attention</a>
+      <a class="nav-link" href="#operational-detail" data-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.75" y="3.75" width="16.5" height="16.5" rx="2.25"/><path d="M3.75 9h16.5M9 20.25V9"/></svg>
+        Operational detail</a>
+    </nav>
+  </aside>
+
+  <div class="flex min-h-screen flex-col lg:pl-60">
+    <header class="sticky top-0 z-20 border-b border-hairline bg-surface/95 backdrop-blur">
+      <div class="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+        <button id="nav-toggle" type="button" class="btn lg:hidden" aria-label="Open section menu" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+        </button>
+        <div class="mr-auto min-w-0">
+          <p class="text-xs font-medium leading-tight text-ink2">Repository health report</p>
+          <div class="flex min-w-0 items-center gap-2">
+            <h1 id="repository" class="truncate text-lg font-bold leading-tight tracking-tight sm:text-xl">Loading repository…</h1>
+            <a id="github-repo" hidden target="_blank" rel="noopener" aria-label="View repository on GitHub" title="View on GitHub"
+              class="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-hairline bg-surface text-ink2 transition-colors hover:border-accent/40 hover:text-accent-dark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-3.5 w-3.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+            </a>
+          </div>
+          <p class="text-xs text-ink2 truncate"><span id="sync"></span></p>
+        </div>
+        <form id="filters" class="flex flex-wrap items-center gap-2">
+          <div id="repository-field" class="flex items-center gap-2 lg:hidden" hidden>
+            <label for="repository-select" class="text-xs font-medium text-ink2">Repository</label>
+            <span class="relative inline-flex items-center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="pointer-events-none absolute left-2.5 h-4 w-4 text-accent-dark" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2zM4 19.5A2.5 2.5 0 016.5 17H20"/></svg>
+              <select id="repository-select" name="repository" class="repo-select"></select>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-accent-dark" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+            </span>
+          </div>
+          <span class="flex items-center gap-2">
+            <label for="period" class="text-xs font-medium text-ink2">Period</label>
+            <select id="period" name="period">
+              <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option><option value="365">Last 365 days</option><option value="all">All available history</option><option value="custom">Custom range</option>
+            </select>
+          </span>
+          <div id="custom-dates" hidden class="flex flex-wrap items-center gap-2">
+            <label class="field">From <input type="date" name="from" id="from"></label>
+            <label class="field">To <input type="date" name="to" id="to"></label>
+          </div>
+          <button id="refresh" type="submit" class="btn-primary">Refresh data</button>
+        </form>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
+      <p id="status" role="status" class="status mb-3">Loading issue data…</p>
+      <div id="skeleton" class="space-y-4" aria-hidden="true">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="card health-card">
+            <header><span class="sk h-5 w-5"></span><span class="sk h-4 w-28"></span></header>
+            <span class="sk health-badge h-5 w-24 rounded-full"></span>
+            <div class="health-hero"><span class="sk h-3.5 w-36"></span><span class="sk h-9 w-24"></span></div>
+            <div class="health-divider"></div>
+            <div class="health-list">
+              <div class="health-metric"><span class="sk h-3.5 w-28"></span><span class="sk h-5 w-16"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-24"></span><span class="sk h-5 w-20"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-32"></span><span class="sk h-5 w-14"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-20"></span><span class="sk h-5 w-12"></span></div>
+            </div>
+          </div>
+          <div class="card health-card">
+            <header><span class="sk h-5 w-5"></span><span class="sk h-4 w-32"></span></header>
+            <span class="sk health-badge h-5 w-24 rounded-full"></span>
+            <div class="health-hero"><span class="sk h-3.5 w-24"></span><span class="sk h-9 w-20"></span></div>
+            <div class="health-divider"></div>
+            <div class="health-list">
+              <div class="health-metric"><span class="sk h-3.5 w-20"></span><span class="sk h-5 w-14"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-28"></span><span class="sk h-5 w-20"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-32"></span><span class="sk h-5 w-16"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-36"></span><span class="sk h-5 w-12"></span></div>
+            </div>
+          </div>
+          <div class="card health-card">
+            <header><span class="sk h-5 w-5"></span><span class="sk h-4 w-28"></span></header>
+            <span class="sk health-badge h-5 w-24 rounded-full"></span>
+            <div class="health-hero"><span class="sk h-3.5 w-28"></span><span class="sk h-9 w-24"></span></div>
+            <div class="health-divider"></div>
+            <div class="health-list">
+              <div class="health-metric"><span class="sk h-3.5 w-24"></span><span class="sk h-5 w-16"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-32"></span><span class="sk h-5 w-20"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-28"></span><span class="sk h-5 w-14"></span></div>
+              <div class="health-metric"><span class="sk h-3.5 w-24"></span><span class="sk h-5 w-12"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="card section">
+          <div class="sk mb-3 h-4 w-52"></div>
+          <div class="sk mb-4 h-3 w-2/3"></div>
+          <div class="sk h-[220px] w-full rounded-lg"></div>
+        </div>
+      </div>
+      <div id="dashboard" hidden class="space-y-4">
+        <section id="overview" data-spy="#overview" class="scroll-mt-24" aria-label="Health summary">
+          <div id="health" class="grid grid-cols-1 gap-4 lg:grid-cols-3"></div>
+        </section>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <section id="delivery-section" data-spy="#delivery-section" class="card section scroll-mt-24 lg:col-span-12" aria-labelledby="delivery-heading">
+            <header class="section-header"><h2 id="delivery-heading">Opened vs closed issues</h2></header>
+            <p id="delivery-summary" class="statement"></p><div id="activity" class="chart"></div>
+          </section>
+
+          <section id="resolution-section" data-spy="#delivery-section" class="card section scroll-mt-24 lg:col-span-6" aria-labelledby="resolution-heading">
+            <header class="section-header"><h2 id="resolution-heading">Resolution time</h2><label class="field">Break down by <select id="resolution-dimension"><option value="all">All completed issues</option><option value="category">Category</option><option value="priority">Priority</option><option value="reporter">Reporter group</option></select></label></header>
+            <label id="resolution-value-field" class="field" hidden>Show <select id="resolution-value"></select></label>
+            <p class="muted">Elapsed days from creation to completed closure. Small samples are marked.</p><div id="resolution" class="chart"></div>
+          </section>
+          <section id="age-section" data-spy="#delivery-section" class="card section scroll-mt-24 lg:col-span-6" aria-labelledby="age-heading">
+            <header class="section-header"><h2 id="age-heading">Open issue age</h2><label class="field">Show <select id="age-scope"><option value="all">All open</option><option value="bugs">Bugs</option><option value="critical">Critical</option><option value="unassigned">Unassigned</option></select></label></header>
+            <p id="age-summary" class="statement"></p><div id="age" class="chart"></div>
+          </section>
+
+          <section id="pr-flow-section" data-spy="#pr-flow-section" class="card section scroll-mt-24 lg:col-span-7" aria-labelledby="pr-flow-heading">
+            <header class="section-header"><h2 id="pr-flow-heading">Pull request flow</h2></header>
+            <p class="muted">PRs arrive faster than they’re resolved when openings exceed merges and closures without merging combined. View chart data for the net flow.</p><div id="pr-flow" class="chart"></div>
+          </section>
+          <section id="discussion-age-section" data-spy="#discussion-age-section" class="card section scroll-mt-24 lg:col-span-5" aria-labelledby="discussion-age-heading">
+            <header class="section-header"><h2 id="discussion-age-heading">Unanswered questions by age</h2></header>
+            <p class="muted">Open discussions without a chosen answer. The oldest bucket is the question backlog waiting longest.</p><div id="discussion-age" class="chart"></div>
+          </section>
+          <section id="pr-contributors-section" data-spy="#pr-flow-section" class="card section lg:col-span-12" aria-labelledby="pr-contributors-heading">
+            <header class="section-header"><h2 id="pr-contributors-heading">New PR contributors</h2><p id="pr-newcomer-total" class="statement"></p></header>
+            <p class="muted">People who opened their first imported PR during the selected period. <span id="pr-newcomer-chart-hint" hidden>Select a bar to see that month’s outcomes.</span></p>
+            <p id="pr-history-note" class="muted note" hidden>PR history is still incomplete. Earlier contributions may be missing, so newcomer and return counts are provisional.</p>
+            <div id="pr-contributors" class="chart"></div>
+            <div id="pr-contributor-outcomes" class="mt-4 border-t border-hairline pt-4" hidden>
+              <div class="section-header">
+                <h3 class="text-sm font-semibold">What happened after the first PR?</h3>
+                <label class="field">Show outcomes for <select id="pr-contributor-month"></select></label>
+              </div>
+              <p class="muted mb-3">Repeat PRs count within the selected period. Replies can arrive later.</p>
+              <p id="pr-contributor-empty" class="empty" hidden>No first PRs in this month.</p>
+              <div id="pr-contributor-metrics" class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <section class="card section" aria-labelledby="pr-retention-heading">
+                  <h4 id="pr-retention-heading" class="text-sm font-semibold mb-2">Did they return?</h4>
+                  <div id="pr-retention" class="space-y-1"></div>
+                </section>
+                <section class="card section" aria-labelledby="pr-response-heading">
+                  <h4 id="pr-response-heading" class="text-sm font-semibold mb-2">Did they get a reply?</h4>
+                  <div id="pr-response" class="space-y-2"></div>
+                </section>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <section id="attention-section" data-spy="#attention-section" class="card section scroll-mt-24" aria-labelledby="attention-heading">
+          <header class="section-header"><h2 id="attention-heading">Needs team attention</h2><span id="attention-count" class="pill"></span></header>
+          <div id="attention"></div>
+        </section>
+
+        <details id="operational-detail" class="card">
+          <summary class="detail-summary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+            Operational detail
+            <span class="ml-1 hidden text-xs font-normal text-ink2 sm:inline">Categories, contributors, assignments, milestones and unassigned issues.</span>
+          </summary>
+          <div class="detail-body">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <section id="categories-section" data-spy="#operational-detail" class="card section scroll-mt-24 lg:col-span-4" aria-labelledby="categories-heading">
+            <header class="section-header"><h2 id="categories-heading">Work categories</h2><label class="field">Show <select id="category-scope"><option value="completed">Completed in period</option><option value="open">Current open backlog</option></select></label></header>
+            <div id="categories" class="donut-panel"></div>
+          </section>
+          <section id="contributors-section" data-spy="#operational-detail" class="card section scroll-mt-24 lg:col-span-8" aria-labelledby="contributors-heading">
+            <header class="section-header"><h2 id="contributors-heading">Contributor groups</h2></header>
+            <div id="contributors" class="table-wrap"></div>
+            <p class="muted note">First observed reporters use imported history only. An issue counts once per represented owner group and can appear in several groups. Formal closure records the person who closed the issue.</p>
+          </section>
+
+          <section id="ownership-section" data-spy="#operational-detail" class="card section scroll-mt-24 lg:col-span-6" aria-labelledby="ownership-heading">
+            <header class="section-header"><h2 id="ownership-heading">Open assignments</h2><label class="field">Group by <select id="ownership-scope"><option value="groups">Contributor group</option><option value="people">Individual</option><option value="partners">Partner organization</option></select></label></header>
+            <p class="muted">One assignment per assignee and open issue. These counts describe ownership.</p><div id="ownership"></div>
+          </section>
+          <section id="milestones-card" data-spy="#operational-detail" class="card section scroll-mt-24 lg:col-span-6" aria-labelledby="milestones-heading">
+            <header class="section-header"><h2 id="milestones-heading">Milestone progress</h2></header>
+            <p class="muted">Closure share of imported milestone issues. Release readiness requires separate review.</p><div id="milestones"></div>
+          </section>
+            </div>
+
+            <section id="unassigned-section" data-spy="#operational-detail" class="card section scroll-mt-24" aria-labelledby="unassigned-heading">
+              <header class="section-header"><h2 id="unassigned-heading">Unassigned issues</h2><button id="all-unassigned" type="button" class="btn">View all unassigned issues</button></header>
+              <p id="unassigned-summary" class="statement"></p><div id="unassigned" class="table-wrap"></div>
+            </section>
+          </div>
+        </details>
+
+        <footer class="pb-6 pt-1">Source: imported GitHub issues in SQLite. Current-state metrics use the latest stored records. Shaded chart intervals are incomplete. Refresh data reloads the local import.</footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="drilldown" aria-labelledby="drill-title">
+    <header class="section-header"><h2 id="drill-title" class="text-sm font-semibold"></h2><form method="dialog"><button type="submit" class="btn">Close</button></form></header>
+    <div id="drill-body"></div>
+  </dialog>
+</body>
+</html>

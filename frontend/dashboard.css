@@ -1,0 +1,7 @@
+/*
+ * The design system lives in index.html (Tailwind Play CDN + component layer).
+ * This file only keeps runtime guards that utility classes must not override:
+ * the dashboard and several controls toggle the `hidden` attribute while also
+ * carrying display utilities, and utilities would otherwise win over [hidden].
+ */
+[hidden] { display: none !important; }
